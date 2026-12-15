@@ -1,9 +1,10 @@
 const http = require("http");
+const QRCode = require("qrcode");
 const { startSubbot, getConnectionStatus } = require("./src/connection/connect");
 
 const port = process.env.PORT || 3000;
 
-http.createServer((req, res) => {
+http.createServer(async (req, res) => {
   const { qr, connected } = getConnectionStatus();
 
   if (connected) {
@@ -12,19 +13,24 @@ http.createServer((req, res) => {
   }
 
   if (qr) {
-    const qrUrl = `https://qrserver.com{encodeURIComponent(qr)}`;
-    res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
-    return res.end(`
-      <html>
-        <head><meta http-equiv="refresh" content="15"></head>
-        <body style="display:flex;flex-direction:column;align-items:center;justify-content:center;height:100vh;font-family:sans-serif;background:#111;color:#fff;">
-          <h2>Escanea este QR en WhatsApp</h2>
-          <p>Dispositivos vinculados &gt; Vincular un dispositivo</p>
-          <img src="${qrUrl}" alt="Código QR" style="border:10px solid #fff;border-radius:10px;" />
-          <p><small>La página se actualiza cada 15 segundos automáticamente.</small></p>
-        </body>
-      </html>
-    `);
+    try {
+      const qrImage = await QRCode.toDataURL(qr);
+      res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
+      return res.end(`
+        <html>
+          <head><meta http-equiv="refresh" content="15"></head>
+          <body style="display:flex;flex-direction:column;align-items:center;justify-content:center;height:100vh;font-family:sans-serif;background:#111;color:#fff;">
+            <h2>Escanea este QR en WhatsApp</h2>
+            <p>Dispositivos vinculados &gt; Vincular un dispositivo</p>
+            <img src="${qrImage}" alt="QR" style="width:280px;height:280px;border-radius:10px;" />
+            <p><small>La página se actualiza cada 15 segundos automáticamente.</small></p>
+          </body>
+        </html>
+      `);
+    } catch (err) {
+      res.writeHead(500, { "Content-Type": "text/plain" });
+      return res.end("Error generando imagen QR");
+    }
   }
 
   res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
